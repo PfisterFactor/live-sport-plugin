@@ -18,12 +18,12 @@ const SkTechProvider = require('./providers/SkTechProvider');
 const VavooProvider = require('./providers/VavooProvider');
 const MlbLiveProvider = require('./providers/MlbLiveProvider');
 const StreamCornerProvider = require('./providers/StreamCornerProvider');
-const ZliveProvider = require('./providers/ZliveProvider');
 const DliveProvider = require('./providers/DliveProvider');
-const DamiTvProvider = require('./providers/DamiTvProvider');
 const StreamEastProvider = require('./providers/StreamEastProvider');
 const Ak47LiveProvider = require('./providers/Ak47LiveProvider');
 const LiveTVProvider = require('./providers/LiveTVProvider');
+const MovieBoxSportsProvider = require('./providers/MovieBoxSportsProvider');
+const MovieBoxTVProvider = require('./providers/MovieBoxTVProvider');
 const IframeDomainRegistry = require('./services/IframeDomainRegistry');
 
 const registrations = {
@@ -42,10 +42,8 @@ const registrations = {
   embedIndiaProvider: (c) => new EmbedIndiaProvider(c),
   ppvProvider: (c) => new PpvProvider(c),
   streamCornerProvider: (c) => new StreamCornerProvider(c),
-  zliveProvider: (c) => new ZliveProvider(c),
   iframeDomainRegistry: () => new IframeDomainRegistry(),
   dliveProvider: (c) => new DliveProvider(c),
-  damiTvProvider: (c) => new DamiTvProvider(c),
   streamEastProvider: (c) => new StreamEastProvider(c),
   ak47LiveProvider: (c) => new Ak47LiveProvider(c),
   timStreamsProvider: (c) => new TimStreamsProvider(c),
@@ -55,6 +53,8 @@ const registrations = {
   vavooProvider: (c) => new VavooProvider(c),
   mlbLiveProvider: (c) => new MlbLiveProvider(c),
   liveTvProvider: (c) => new LiveTVProvider(c),
+  movieBoxSportsProvider: (c) => new MovieBoxSportsProvider(c),
+  movieBoxTVProvider: (c) => new MovieBoxTVProvider(c),
 };
 
 const instances = new Map();

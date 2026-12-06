@@ -24,9 +24,7 @@ const SOURCES = {
   embedindia: { priority: 15, registration: 'embedIndiaProvider', label: 'EmbedIndia', defaultEnabled: false, passSrc: true },
   ppv: { priority: 1.5, registration: 'ppvProvider', label: 'PPV', defaultEnabled: true, passSrc: true },
   streamcorner: { priority: 6, registration: 'streamCornerProvider', label: 'StreamCorner', defaultEnabled: true, referer: 'https://streamcorner.cloud/' },
-  zlive: { priority: 7, registration: 'zliveProvider', label: 'ZLive', defaultEnabled: true, passSrc: true },
   livetv: { priority: 2, registration: 'liveTvProvider', label: 'LiveTV', defaultEnabled: true, passSrc: true },
-  damitv: { priority: 3, registration: 'damiTvProvider', label: 'DamiTV', defaultEnabled: true, passSrc: true, referer: 'https://damitv.st/' },
   dlive: { priority: 10, registration: 'dliveProvider', label: 'DaddyLive', defaultEnabled: true, passSrc: true, referer: 'https://thedaddy.li/' },
   streameast: { priority: 7, registration: 'streamEastProvider', label: 'StreamEast', defaultEnabled: true },
   timstreams: { priority: 9, registration: 'timStreamsProvider', label: 'TimStreams', defaultEnabled: true, passSrc: true },
@@ -36,6 +34,8 @@ const SOURCES = {
   vavoo: { priority: 11, registration: 'vavooProvider', label: 'Vavoo', defaultEnabled: true, passSrc: true, referer: 'https://vavoo.to/' },
   mlblive: { priority: 9, registration: 'mlbLiveProvider', label: 'MLBLive', defaultEnabled: true, passSrc: true },
   ak47live: { priority: 3, registration: 'ak47LiveProvider', label: 'Ak47Live', defaultEnabled: true, passSrc: true },
+  moviebox_sports: { priority: 8, registration: 'movieBoxSportsProvider', label: 'MovieBox Sports', defaultEnabled: true, referer: 'https://sportslive.wine/' },
+  moviebox_tv: { priority: 11, registration: 'movieBoxTVProvider', label: 'MovieBox TV', defaultEnabled: true },
 };
 
 const UNKNOWN_PRIORITY = 1.5;

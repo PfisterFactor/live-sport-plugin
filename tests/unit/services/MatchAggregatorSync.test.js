@@ -207,14 +207,14 @@ describe('syncMatches archived replays', () => {
 
   it('does not fold an old replay into a 24/7 channel that shares a word', async () => {
     const agg = new MatchAggregator({
-      zliveProvider: provider([match({ id: 'chan', title: 'Fox League', category: 'networks', date: '', sources: [src('zlive', 'chan')] })]),
+      vavooProvider: provider([match({ id: 'chan', title: 'Fox League', category: 'networks', date: '', sources: [src('vavoo', 'chan')] })]),
       liveTvProvider: provider([replay('r1', 'Koelner Haie - Herning Blue Fox')]),
       cacheService: new CacheService()
     });
     const out = await agg.syncMatches();
     const chan = out.find(m => m.id === 'chan');
     expect(chan.title).toBe('Fox League');
-    expect(chan.sources.map(s => s.source)).toEqual(['zlive']);
+    expect(chan.sources.map(s => s.source)).toEqual(['vavoo']);
     expect(out.some(m => m.id === 'r1')).toBe(true);
   });
 

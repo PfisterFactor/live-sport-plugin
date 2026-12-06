@@ -1,6 +1,5 @@
 const { describe, it, expect, beforeEach, afterEach, setSystemTime } = require('bun:test');
 const PpvProvider = require('../../../src/providers/PpvProvider');
-const ZliveProvider = require('../../../src/providers/ZliveProvider');
 const DliveProvider = require('../../../src/providers/DliveProvider');
 const StreamCornerProvider = require('../../../src/providers/StreamCornerProvider');
 const { makeCradle } = require('./fixtures/helpers');
@@ -61,26 +60,6 @@ describe('PpvProvider', () => {
     const p = makeProvider(apiPayload(new Date()));
     const streams = await p.resolveStream('123', 'football', 'Gone', {});
     expect(streams).toEqual([]);
-  });
-});
-
-describe('ZliveProvider envelope', () => {
-  it('round-trips the payload through AES-GCM: q+s+t decrypt to the original JSON', async () => {
-    const p = new ZliveProvider(makeCradle());
-    const env = await p._makeEnvelope({ slug: 'beinsports2-au', ts: 1789929090 });
-
-    expect(env.d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const iv = Buffer.from(env.s, 'base64');
-    expect(iv.length).toBe(12);
-
-    const keyBytes = new Uint8Array(await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(ZliveProvider.SECRET + ':' + env.d)
-    ));
-    const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['decrypt']);
-    const ct = Buffer.concat([Buffer.from(env.q, 'base64'), Buffer.from(env.t, 'base64')]);
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
-    expect(JSON.parse(new TextDecoder().decode(plain))).toEqual({ slug: 'beinsports2-au', ts: 1789929090 });
   });
 });
 

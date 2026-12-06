@@ -47,38 +47,38 @@ describe('selectSources', () => {
   const src = (source) => ({ source, id: `${source}-1` });
 
   it('keeps only default-enabled sources when no config is supplied', () => {
-    const picked = selectSources([src('damitv'), src('embedindia'), src('ppv')], null);
-    expect(picked.map((s) => s.source)).toEqual(['ppv', 'damitv']);
+    const picked = selectSources([src('pitsport'), src('embedindia'), src('ppv')], null);
+    expect(picked.map((s) => s.source)).toEqual(['ppv', 'pitsport']);
   });
 
   it('treats sources:"none" as "use the defaults"', () => {
-    const picked = selectSources([src('damitv'), src('embedindia')], { sources: 'none' });
-    expect(picked.map((s) => s.source)).toEqual(['damitv']);
+    const picked = selectSources([src('pitsport'), src('embedindia')], { sources: 'none' });
+    expect(picked.map((s) => s.source)).toEqual(['pitsport']);
   });
 
   it('enables embedindia only when explicitly opted in', () => {
-    const picked = selectSources([src('damitv'), src('embedindia')], { sources: 'damitv,embedindia' });
-    expect(picked.map((s) => s.source)).toEqual(['damitv', 'embedindia']);
+    const picked = selectSources([src('pitsport'), src('embedindia')], { sources: 'pitsport,embedindia' });
+    expect(picked.map((s) => s.source)).toEqual(['pitsport', 'embedindia']);
   });
 
   it('drops configured sources that are not in the list', () => {
-    const picked = selectSources([src('damitv'), src('cdnlive')], { sources: 'cdnlive' });
+    const picked = selectSources([src('pitsport'), src('cdnlive')], { sources: 'cdnlive' });
     expect(picked.map((s) => s.source)).toEqual(['cdnlive']);
   });
 
   it('orders by ascending priority and keeps equal priorities in input order', () => {
     const picked = selectSources(
-      [src('streameast'), src('cdnlive'), src('damitv'), src('ppv')],
+      [src('streameast'), src('cdnlive'), src('pitsport'), src('ppv')],
       null
     );
-    expect(picked.map((s) => s.source)).toEqual(['ppv', 'cdnlive', 'damitv', 'streameast']);
-    expect(SOURCES.cdnlive.priority).toBe(SOURCES.damitv.priority);
+    expect(picked.map((s) => s.source)).toEqual(['ppv', 'cdnlive', 'pitsport', 'streameast']);
+    expect(SOURCES.cdnlive.priority).toBe(SOURCES.pitsport.priority);
   });
 
   it('never selects an unknown source, in either config mode', () => {
-    const list = [src('brand-new'), src('damitv')];
-    expect(selectSources(list, null).map((s) => s.source)).toEqual(['damitv']);
-    expect(selectSources(list, { sources: 'brand-new,damitv' }).map((s) => s.source)).toEqual(['damitv']);
+    const list = [src('brand-new'), src('pitsport')];
+    expect(selectSources(list, null).map((s) => s.source)).toEqual(['pitsport']);
+    expect(selectSources(list, { sources: 'brand-new,pitsport' }).map((s) => s.source)).toEqual(['pitsport']);
   });
 });
 
@@ -111,15 +111,15 @@ describe('resolveSource', () => {
 
   it('tags each resolved stream with its score and source', async () => {
     fakes.streamScorer = { calculateScore: (s, source) => `${source}:${s.url}`.length };
-    fakes.damiTvProvider = { resolveStream: async () => [{ url: 'https://a/x.m3u8' }] };
-    const out = await resolveSource({ source: 'damitv', id: 'w-1' }, match);
-    expect(out[0]._source).toBe('damitv');
-    expect(out[0].score).toBe('damitv:https://a/x.m3u8'.length);
+    fakes.pitSportProvider = { resolveStream: async () => [{ url: 'https://a/x.m3u8' }] };
+    const out = await resolveSource({ source: 'pitsport', id: 'w-1' }, match);
+    expect(out[0]._source).toBe('pitsport');
+    expect(out[0].score).toBe('pitsport:https://a/x.m3u8'.length);
   });
 
   it('swallows provider failures and returns no streams', async () => {
-    fakes.damiTvProvider = { resolveStream: async () => { throw new Error('upstream 500'); } };
-    expect(await resolveSource({ source: 'damitv', id: 'w-1' }, match)).toEqual([]);
+    fakes.pitSportProvider = { resolveStream: async () => { throw new Error('upstream 500'); } };
+    expect(await resolveSource({ source: 'pitsport', id: 'w-1' }, match)).toEqual([]);
   });
 
   it('returns nothing for an unregistered source without resolving a provider', async () => {
@@ -133,7 +133,7 @@ describe('handleStream', () => {
     id: 'm1',
     title: 'A vs B',
     category: 'football',
-    sources: [{ source: 'damitv', id: 'w-1' }],
+    sources: [{ source: 'pitsport', id: 'w-1' }],
     ...over,
   });
 
@@ -152,10 +152,10 @@ describe('handleStream', () => {
   it('keeps streams from healthy providers when another provider throws', async () => {
     fakes.cacheService = {
       getMatches: () => [matchWith({
-        sources: [{ source: 'damitv', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }],
+        sources: [{ source: 'pitsport', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }],
       })],
     };
-    fakes.damiTvProvider = { resolveStream: async () => { throw new Error('dead'); } };
+    fakes.pitSportProvider = { resolveStream: async () => { throw new Error('dead'); } };
     fakes.cdnLiveProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8', title: 'Auto' }] };
 
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
@@ -169,10 +169,10 @@ describe('handleStream', () => {
     process.env.STREAM_QUORUM = '0';
     fakes.cacheService = {
       getMatches: () => [matchWith({
-        sources: [{ source: 'damitv', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }],
+        sources: [{ source: 'pitsport', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }],
       })],
     };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: () => new Promise((resolve) => setTimeout(() => resolve([]), 3000).unref()),
     };
     fakes.cdnLiveProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8' }] };
@@ -190,12 +190,12 @@ describe('handleStream', () => {
     process.env.STREAM_QUORUM = '0.6';
     fakes.cacheService = {
       getMatches: () => [matchWith({
-        sources: [{ source: 'damitv', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }, { source: 'streamic', id: 's-1' }],
+        sources: [{ source: 'pitsport', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }, { source: 'streamic', id: 's-1' }],
       })],
     };
     const after = (ms, url) => () => new Promise((resolve) => setTimeout(() => resolve([{ url }]), ms));
     fakes.cdnLiveProvider = { resolveStream: after(20, 'https://cdn/a.m3u8') };
-    fakes.damiTvProvider = { resolveStream: after(200, 'https://wf/tail.m3u8') };
+    fakes.pitSportProvider = { resolveStream: after(200, 'https://wf/tail.m3u8') };
     fakes.streamicProvider = { resolveStream: () => new Promise((resolve) => setTimeout(() => resolve([]), 3000).unref()) };
 
     const started = Date.now();
@@ -203,7 +203,7 @@ describe('handleStream', () => {
     const took = Date.now() - started;
     expect(took).toBeGreaterThanOrEqual(190);
     expect(took).toBeLessThan(1000);
-    expect(streams.map((s) => s._source).sort()).toEqual(['cdnlive', 'damitv']);
+    expect(streams.map((s) => s._source).sort()).toEqual(['cdnlive', 'pitsport']);
   });
 
   it('gives up waiting for the quorum at the grace limit', async () => {
@@ -212,10 +212,10 @@ describe('handleStream', () => {
     process.env.STREAM_GRACE_MAX_MS = '300';
     process.env.STREAM_QUORUM = '1';
     fakes.cacheService = {
-      getMatches: () => [matchWith({ sources: [{ source: 'damitv', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }] })],
+      getMatches: () => [matchWith({ sources: [{ source: 'pitsport', id: 'w-1' }, { source: 'cdnlive', id: 'c-1' }] })],
     };
     fakes.cdnLiveProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8' }] };
-    fakes.damiTvProvider = { resolveStream: () => new Promise((resolve) => setTimeout(() => resolve([]), 3000).unref()) };
+    fakes.pitSportProvider = { resolveStream: () => new Promise((resolve) => setTimeout(() => resolve([]), 3000).unref()) };
 
     const started = Date.now();
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
@@ -229,24 +229,24 @@ describe('handleStream', () => {
     process.env.STREAM_SOFT_DEADLINE_MS = '40';
     process.env.STREAM_HARD_DEADLINE_MS = '5000';
     fakes.cacheService = { getMatches: () => [matchWith()] };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: () => new Promise((resolve) => setTimeout(() => resolve([{ url: 'https://wf/late.m3u8' }]), 300)),
     };
 
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
     expect(streams).toHaveLength(1);
-    expect(streams[0]._source).toBe('damitv');
+    expect(streams[0]._source).toBe('pitsport');
   });
 
   it('drops streams whose health check fails and keeps web player links', async () => {
     fakes.cacheService = {
       getMatches: () => [matchWith({
-        sources: [{ source: 'damitv', id: 'w-1' }],
+        sources: [{ source: 'pitsport', id: 'w-1' }],
       })],
     };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: async () => [
-        { url: 'https://cdn/dead.m3u8', title: 'Dead', behaviorHints: { proxyHeaders: { request: { Referer: 'https://damitv.st/' } } } },
+        { url: 'https://cdn/dead.m3u8', title: 'Dead', behaviorHints: { proxyHeaders: { request: { Referer: 'https://embdlol.st/' } } } },
         { url: '/watch?url=https%3A%2F%2Fe.st%2Fa', title: 'Web' },
       ],
     };
@@ -260,7 +260,7 @@ describe('handleStream', () => {
 
   it('drops 200 responses whose body is not an m3u8 playlist', async () => {
     fakes.cacheService = { getMatches: () => [matchWith()] };
-    fakes.damiTvProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8' }] };
+    fakes.pitSportProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8' }] };
     safeFetchSpy.mockImplementation(async () => ({
       ok: true, status: 200, headers: {}, text: async () => 'Not found', json: async () => ({}),
     }));
@@ -271,35 +271,35 @@ describe('handleStream', () => {
   it('builds the display title from provider, channel, quality and bitrate', async () => {
     parsed = { qualityTag: '1080p', resolution: '1920x1080', bitrateTag: '4.2 Mbps' };
     fakes.cacheService = { getMatches: () => [matchWith()] };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: async () => [{ url: 'https://cdn/a.m3u8', title: 'Main Feed (Sky Sports) 👥 42 Viewers' }],
     };
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
     expect(streams[0].name).toBe('⚡ Direct Stream');
-    expect(streams[0].title).toBe('⚽ DamiTV | 📺 Sky Sports 🇬🇧 [UK • English]\n📺 Quality: 1080p | 4.2 Mbps\n👥 42 Viewers');
+    expect(streams[0].title).toBe('⚽ PitSport | 📺 Sky Sports 🇬🇧 [UK • English]\n📺 Quality: 1080p | 4.2 Mbps\n👥 42 Viewers');
   });
 
   it('labels web player entries separately and omits an absent bitrate', async () => {
     fakes.cacheService = { getMatches: () => [matchWith({ category: 'tennis' })] };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: async () => [{ externalUrl: 'https://e.st/a', title: 'Auto' }],
     };
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
     expect(streams[0].name).toBe('🌐 Web Stream');
-    expect(streams[0].title).toBe('📡 DamiTV\n📺 Quality: Auto');
+    expect(streams[0].title).toBe('📡 PitSport\n📺 Quality: Auto');
   });
 
   it('attaches segment referer hints to direct and proxied m3u8 streams', async () => {
     fakes.cacheService = {
       getMatches: () => [matchWith({
         sources: [
-          { source: 'damitv', id: 'w-1' },
+          { source: 'pitsport', id: 'w-1' },
           { source: 'streamfree', id: 's-1' },
           { source: 'ppv', id: 'e-1' },
         ],
       })],
     };
-    fakes.damiTvProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8', score: 5 }] };
+    fakes.pitSportProvider = { resolveStream: async () => [{ url: 'https://cdn/a.m3u8', score: 5 }] };
     fakes.streamFreeProvider = {
       resolveStream: async () => [{
         url: '/api/manifest?url=https%3A%2F%2Fcdn%2Fs.m3u8&referer=https%3A%2F%2Fstreamfree.top%2Fembed%2Ffootball%2Fx&origin=https://streamfree.top',
@@ -311,11 +311,11 @@ describe('handleStream', () => {
     };
 
     const { streams } = await handleStream('tv', 'nuvio_sport_m1');
-    const direct = streams.find((s) => s._source === 'damitv');
+    const direct = streams.find((s) => s._source === 'pitsport');
     const proxied = streams.find((s) => s._source === 'streamfree');
     const bare = streams.find((s) => s._source === 'ppv');
     expect(direct.behaviorHints.proxyHeaders).toEqual({
-      request: { Referer: 'https://damitv.st/', Origin: 'https://damitv.st' },
+      request: { Referer: 'https://embdlol.st/', Origin: 'https://embdlol.st' },
     });
     expect(proxied.behaviorHints.proxyHeaders).toEqual({
       request: { Referer: 'https://streamfree.top/embed/football/x', Origin: 'https://streamfree.top' },
@@ -328,10 +328,10 @@ describe('handleStream', () => {
   it('sorts direct streams ahead of web streams, then by descending score', async () => {
     fakes.cacheService = {
       getMatches: () => [matchWith({
-        sources: [{ source: 'damitv', id: 'w-1' }],
+        sources: [{ source: 'pitsport', id: 'w-1' }],
       })],
     };
-    fakes.damiTvProvider = {
+    fakes.pitSportProvider = {
       resolveStream: async () => [
         { externalUrl: '/watch?url=a', score: 99 },
         { url: 'https://cdn/low.m3u8', score: 1 },
@@ -348,7 +348,7 @@ describe('handleStream', () => {
 
   it('injects the 24/7 cricket channels only while streamfree is enabled', async () => {
     fakes.cacheService = { getMatches: () => [matchWith({ category: 'cricket' })] };
-    fakes.damiTvProvider = { resolveStream: async () => [] };
+    fakes.pitSportProvider = { resolveStream: async () => [] };
     const seen = [];
     fakes.streamFreeProvider = {
       resolveStream: async (id) => { seen.push(id); return [{ url: `https://cdn/${id}.m3u8` }]; },
@@ -359,14 +359,14 @@ describe('handleStream', () => {
     expect(withDefaults.streams.every((s) => s._source === 'streamfree')).toBe(true);
 
     seen.length = 0;
-    const optedOut = await handleStream('tv', 'nuvio_sport_m1', { sources: 'damitv' });
+    const optedOut = await handleStream('tv', 'nuvio_sport_m1', { sources: 'pitsport' });
     expect(seen).toEqual([]);
     expect(optedOut.streams).toEqual([]);
   });
 
   it('advertises a short client cache window for a populated list', async () => {
     fakes.cacheService = { getMatches: () => [matchWith()] };
-    fakes.damiTvProvider = { resolveStream: async () => [{ url: 'https://wf/a.m3u8' }] };
+    fakes.pitSportProvider = { resolveStream: async () => [{ url: 'https://wf/a.m3u8' }] };
     const out = await handleStream('tv', 'nuvio_sport_m1');
     expect(out.streams).toHaveLength(1);
     expect(out).toMatchObject({ cacheMaxAge: 30, staleRevalidate: 30, staleError: 60 });
@@ -374,7 +374,7 @@ describe('handleStream', () => {
 
   it('never lets a client cache an empty stream list', async () => {
     fakes.cacheService = { getMatches: () => [matchWith()] };
-    fakes.damiTvProvider = { resolveStream: async () => [] };
+    fakes.pitSportProvider = { resolveStream: async () => [] };
     const out = await handleStream('tv', 'nuvio_sport_m1');
     expect(out.streams).toEqual([]);
     expect(out.cacheMaxAge).toBe(0);
@@ -386,8 +386,8 @@ describe('handleStream replay, language and web-stream handling', () => {
   const provide = (name, streams) => { fakes[name] = { resolveStream: async () => streams }; };
 
   it('ranks English first, then the configured languages, then the rest', async () => {
-    fakes.cacheService = { getMatches: () => [match([{ source: 'damitv', id: 'w' }])] };
-    provide('damiTvProvider', [
+    fakes.cacheService = { getMatches: () => [match([{ source: 'pitsport', id: 'w' }])] };
+    provide('pitSportProvider', [
       { url: 'https://cdn/de.m3u8', title: 'Feed (Sky Sport DE)', score: 90 },
       { url: 'https://cdn/en.m3u8', title: 'Feed (Sky Sports)', score: 10 },
       { url: 'https://cdn/es.m3u8', title: 'Feed (Movistar Plus)', score: 20 },

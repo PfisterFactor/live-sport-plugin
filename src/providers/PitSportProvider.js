@@ -11,6 +11,9 @@ const EMBED_ORIGIN = 'https://embdlol.st';
 
 const SITE_HEADERS = { Referer: `${SITE}/`, Origin: SITE, Accept: 'application/json' };
 
+/** The watch API still hands out this edge in rotation but it no longer answers; prod-e3 serves the same tokens. */
+const DEAD_EDGE = /\bprod-e2\.tonzoidio\.st\b/;
+
 /** Series names whose title spelling differs from the feed footer ("Formula 1" vs "F1"). */
 const SERIES_ALIASES = [
   /\b(?:formula\s*1|f1)\b/i, /\bmotogp\b/i, /\bmoto\s*[23]\b/i, /\bnascar\b/i, /\bindycar\b/i,
@@ -137,7 +140,7 @@ class PitSportProvider extends BaseProvider {
     const json = await res.json();
     if (!json || typeof json.url !== 'string' || !json.url.trim()) return null;
     return {
-      m3u8: json.url.trim(),
+      m3u8: json.url.trim().replace(DEAD_EDGE, 'prod-e3.tonzoidio.st'),
       referer: EMBED_REFERER,
       channel: (json.channel && json.channel.channelname) || '',
     };

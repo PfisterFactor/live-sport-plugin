@@ -43,4 +43,11 @@ describe('PitSportProvider', () => {
     const streams = await p.resolveStream('103475', 'football', 'Match', { programId: '103475' });
     expect(streams[0].externalUrl).toContain('/watch?url=');
   });
+
+  test('swaps the unreachable prod-e2 edge for prod-e3', async () => {
+    const p = new PitSportProvider(makeCradle());
+    p.proxyFetch = async () => res({ body: JSON.stringify({ url: 'https://prod-e2.tonzoidio.st/hmk/abc/out/v1/channel(x)/index.m3u8' }) });
+    const r = await p.extractM3u8('https://embdlol.st/embed/abc');
+    expect(r.m3u8).toBe('https://prod-e3.tonzoidio.st/hmk/abc/out/v1/channel(x)/index.m3u8');
+  });
 });

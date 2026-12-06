@@ -21,7 +21,7 @@ const thrower = (msg = 'upstream down') => ({ getMatches: async () => { throw ne
 
 function build(providers, cacheService = new CacheService()) {
   const names = ['streamFreeProvider', 'sportyHunterProvider', 'cdnLiveProvider', 'streamSports99Provider',
-    'streamicProvider', 'ppvProvider', 'streamCornerProvider', 'zliveProvider'];
+    'streamicProvider', 'ppvProvider', 'streamCornerProvider', 'dliveProvider'];
   const deps = { cacheService };
   providers.forEach((p, i) => { deps[names[i]] = p; });
   return new MatchAggregator(deps);
