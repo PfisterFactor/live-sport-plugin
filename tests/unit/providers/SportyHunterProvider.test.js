@@ -59,6 +59,13 @@ describe('SportyHunterProvider.getMatches', () => {
     expect(m.sources).toEqual([{ source: 'sportyhunter', id: SLUG }]);
   });
 
+  it('reports a live-tagged match as upcoming while its kickoff is hours away', async () => {
+    const future = String(Date.now() + 5 * 3600 * 1000);
+    const pages = { ...PAGES, 'https://sportsindx.st/new': SCHEDULE.replaceAll('data-timestamp="1793556000000"', `data-timestamp="${future}"`) };
+    const matches = await makeProvider(pages).getMatches();
+    expect(matches.find((x) => x.id === `sporty_${SLUG}`).status).toBe('upcoming');
+  });
+
   it('keeps the real sport category rather than the "popular" duplicate', async () => {
     const matches = await makeProvider().getMatches();
     const byCategory = {};

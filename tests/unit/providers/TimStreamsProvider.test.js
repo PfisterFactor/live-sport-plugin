@@ -200,6 +200,19 @@ describe('TimStreamsProvider stream extraction', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(TICKET_URL);
   });
 
+  test('extractM3u8 builds the ticket URL from the token meta tag of a current embed page', async () => {
+    const provider = makeProvider();
+    const token = TICKET_URL.slice(TICKET_URL.lastIndexOf('/') + 1);
+    provider.proxyFetch = mock(async () => ({ ok: true, text: async () => `<head><meta name="tk" content="${token}"></head>` }));
+    const fetchMock = mock(async () => ({ ok: true, arrayBuffer: async () => encryptTicket(M3U8, TICKET_URL) }));
+    globalThis.fetch = fetchMock;
+
+    const result = await provider.extractM3u8('https://prodigyliquise.ddns.net/shsxmkz7-8285');
+
+    expect(result).toEqual({ m3u8: M3U8, referer: 'https://prodigyliquise.ddns.net/' });
+    expect(fetchMock.mock.calls[0][0]).toBe(TICKET_URL);
+  });
+
   test('extractM3u8 returns null when the embed page has no player script', async () => {
     const provider = makeProvider();
     provider.proxyFetch = mock(async () => ({ ok: true, text: async () => '<html></html>' }));

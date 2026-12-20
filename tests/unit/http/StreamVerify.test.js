@@ -91,6 +91,13 @@ describe('verifyStreams retry policy', () => {
     expect(cache.failures).toBe(1);
   });
 
+  it('drops a playlist with no variants or segments (channel not on air)', async () => {
+    safeFetch.mockResolvedValue(ok('#EXTM3U\n#EXT-X-VERSION:3\n'));
+    const cache = makeCache();
+    expect(await verifyStreams([stream()], 'k', parser, cache)).toHaveLength(0);
+    expect(cache.failures).toBe(1);
+  });
+
   it.each([
     ['web player link', { url: 'http://host/watch?u=abc', name: '🌐 Web Stream' }],
     ['direct mp4', { url: 'https://cdn.example/replay.mp4', name: '⚡ Direct Stream' }],

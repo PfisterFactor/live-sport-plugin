@@ -6,6 +6,8 @@ const { manifestProxyUrl } = require('../proxyUrl');
 
 const REFERER = 'https://sportslive.wine/';
 const LIVE_STATUS = 'MatchIng';
+/** Gateway match states mapped to catalog statuses; other states fall back to the start time. */
+const CATALOG_STATUS = { [LIVE_STATUS]: 'live', MatchNotStart: 'upcoming' };
 
 /**
  * MovieBox (aoneroom) live sports. The signed gateway lists football and other
@@ -36,7 +38,7 @@ class MovieBoxSportsProvider extends BaseProvider {
         league: item.league || '',
         category: this.normalizeCategory(item.type),
         timestamp: item.startTime ? String(Number(item.startTime)) : '',
-        status: item.status || '',
+        status: CATALOG_STATUS[item.status] || '',
         sources: [{ source: this.sourceName, id: String(id) }],
       }));
     }

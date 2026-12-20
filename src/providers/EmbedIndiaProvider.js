@@ -129,6 +129,7 @@ class EmbedIndiaProvider extends BaseProvider {
           referer: extracted.referer,
           renew: 'embedindia',
           embed: embedUrl,
+          proxySegments: true,
         }),
         behaviorHints: { notWebReady: true },
         resolution: 'HD'

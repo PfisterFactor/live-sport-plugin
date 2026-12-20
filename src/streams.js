@@ -331,6 +331,13 @@ async function verifyStreams(streams, cacheKey, m3u8Parser, resolveCache) {
         return null;
       }
 
+      // An off-air channel answers with a bare #EXTM3U header: no variants, no segments.
+      if (!/^[^#\s]/m.test(bodySample)) {
+        console.log(`[Filter] Dropped empty playlist (channel not on air): ${targetUrl}`);
+        if (cacheKey) resolveCache.noteFailure(cacheKey);
+        return null;
+      }
+
       // Parse Master Playlist quality, framerate (FPS), and bitrate in real-time
       const parsedQuality = m3u8Parser.parseManifestText(bodySample);
       if (parsedQuality) {

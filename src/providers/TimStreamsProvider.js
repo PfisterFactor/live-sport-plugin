@@ -10,6 +10,9 @@ const { parseTimezone } = require('../timezone');
 const SITE = 'https://tim-streams.com';
 const API_URL = `${SITE}/api/live-upcoming`;
 
+/** Ticket host used when an embed page gives only a token (`<meta name="tk">`). */
+const TICKET_BASE = 'https://tims-001.servehttp.com';
+
 /** The feed publishes kickoff times as zone-less wall-clock strings in US Eastern. */
 const FEED_TIMEZONE = 'America/New_York';
 
@@ -142,6 +145,19 @@ class TimStreamsProvider extends BaseProvider {
   }
 
   /**
+   * Content of a `<meta name="...">` tag, whichever order its attributes are in.
+   *
+   * @param {string} html
+   * @param {string} name
+   * @returns {string}
+   */
+  static metaContent(html, name) {
+    const m = html.match(new RegExp(`<meta\\b[^>]*\\bname\\s*=\\s*["']${name}["'][^>]*\\bcontent\\s*=\\s*["']([^"']+)["']`, 'i'))
+      || html.match(new RegExp(`<meta\\b[^>]*\\bcontent\\s*=\\s*["']([^"']+)["'][^>]*\\bname\\s*=\\s*["']${name}["']`, 'i'));
+    return m ? m[1].trim() : '';
+  }
+
+  /**
    * Re-mints the signed manifest for an embed page.
    * Shape matches the StreamRenewal renewer contract.
    *
@@ -154,16 +170,23 @@ class TimStreamsProvider extends BaseProvider {
       timeoutMs: 15000,
     });
     if (!res.ok) return null;
-    const decoded = TimStreamsProvider.decodeObfuscatedScript(await res.text());
-    if (!decoded) return null;
-
+    const html = await res.text();
     const referer = `${new URL(embedUrl).origin}/`;
-    const direct = decoded.match(M3U8_RE);
-    if (direct) return { m3u8: direct[0], referer };
 
-    const ticket = decoded.match(/"ticketUrl"\s*:\s*"([^"]+)"/);
-    if (!ticket) return null;
-    const ticketUrl = ticket[1].replace(/\\\//g, '/');
+    let ticketUrl = null;
+    const decoded = TimStreamsProvider.decodeObfuscatedScript(html);
+    if (decoded) {
+      const direct = decoded.match(M3U8_RE);
+      if (direct) return { m3u8: direct[0], referer };
+      const ticket = decoded.match(/"ticketUrl"\s*:\s*"([^"]+)"/);
+      if (ticket) ticketUrl = ticket[1].replace(/\\\//g, '/');
+    } else {
+      const tu = TimStreamsProvider.metaContent(html, 'tu');
+      const tk = TimStreamsProvider.metaContent(html, 'tk');
+      ticketUrl = tu || (tk ? `${TICKET_BASE}/p/${tk}` : null);
+    }
+    if (!ticketUrl) return null;
+
     const tres = await fetch(ticketUrl, {
       headers: { 'User-Agent': DEFAULT_UA, Referer: referer, Origin: referer.replace(/\/$/, '') },
       signal: AbortSignal.timeout(10000),

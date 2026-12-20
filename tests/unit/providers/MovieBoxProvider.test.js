@@ -18,6 +18,15 @@ describe('MovieBoxSportsProvider', () => {
     expect(m.sources).toEqual([{ source: 'moviebox_sports', id: '77' }]);
   });
 
+  it('maps gateway states to catalog statuses and leaves unknown states to the start time', () => {
+    const statuses = p.parseAggregate([
+      { id: 1, status: 'MatchIng' },
+      { id: 2, status: 'MatchNotStart' },
+      { id: 3, status: 'SomethingNew' },
+    ]).map((m) => m.status);
+    expect(statuses).toEqual(['live', 'upcoming', '']);
+  });
+
   it('streams only live matches and falls back to playPath', () => {
     const live = p.extractStreams({ match: { status: 'MatchIng', playSource: [], playPath: 'https://x/a.m3u8' } });
     expect(live).toHaveLength(1);

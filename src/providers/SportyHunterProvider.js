@@ -6,6 +6,9 @@ const StreamEntity = require('../domain/StreamEntity');
 const EMBED_PATH_RE = /^https?:\/\/[^/]+\/embed(?:-noads)?\/(?:admin\/)?[^?#]+/;
 const MAX_EMBED_HOPS = 3;
 
+/** The site tags matches live hours before kickoff; trust the tag only this close to the start. */
+const LIVE_LEAD_MS = 5 * 60 * 1000;
+
 /** sportsindx.st category slugs whose label alone does not map correctly. */
 const CATEGORY_OVERRIDES = { afl: 'rugby', 'tv-channels': 'networks' };
 
@@ -78,6 +81,17 @@ class SportyHunterProvider extends BaseProvider {
     return [...rows.values()];
   }
 
+  /**
+   * Match status from the site's live tag, corrected by the kickoff time.
+   * @param {{live: boolean, start: string}} r
+   * @returns {string}
+   */
+  _status(r) {
+    if (!r.live) return '';
+    if (!r.start) return 'live';
+    return Number(r.start) - Date.now() > LIVE_LEAD_MS ? 'upcoming' : 'live';
+  }
+
   async getMatches() {
     const matches = [];
     try {
@@ -91,7 +105,7 @@ class SportyHunterProvider extends BaseProvider {
           id: `sporty_${r.slug}`,
           title: r.title,
           category,
-          status: r.live ? 'live' : '',
+          status: this._status(r),
           date: r.start,
           popular: r.popular || r.live ? '1' : '0',
           sources: [{ source: 'sportyhunter', id: r.slug }],
@@ -186,13 +200,35 @@ class SportyHunterProvider extends BaseProvider {
     return null;
   }
 
+  /**
+   * Streams for one embed-path group. Mirror hosts of the same channel are
+   * tried in site order; dead mirrors (the TopEmbed wrapper still points at a
+   * host that no longer resolves) only contribute web-player fallbacks when no
+   * mirror yields a direct playlist.
+   * @param {string[]} embeds mirrors of one channel path
+   * @param {string} matchCategory
+   * @param {string} label
+   */
+  async _resolveMirrors(embeds, matchCategory, label) {
+    const fallbacks = [];
+    for (const embed of embeds) {
+      const resolved = await this.embedIndiaProvider.resolveStream(
+        embed, matchCategory, label, { embedUrl: embed }
+      );
+      if (!Array.isArray(resolved)) continue;
+      if (resolved.some((s) => s.url)) return resolved;
+      fallbacks.push(...resolved);
+    }
+    return fallbacks;
+  }
+
   async resolveStream(sourceId, matchCategory, matchTitle) {
     const streams = [];
     const title = matchTitle || 'Live Event';
     try {
       const links = await this._fetchLinks(sourceId);
       const resolvedEmbeds = await Promise.all(links.map((l) => this._resolveEmbed(l.url)));
-      const handled = new Set();
+      const groups = new Map();
 
       for (let i = 0; i < links.length; i++) {
         const link = links[i];
@@ -200,12 +236,10 @@ class SportyHunterProvider extends BaseProvider {
         const label = links.length > 1 ? `${title} (${link.name})` : title;
 
         if (embed && this.embedIndiaProvider) {
-          if (handled.has(embed)) continue;
-          handled.add(embed);
-          const resolved = await this.embedIndiaProvider.resolveStream(
-            embed, matchCategory, label, { embedUrl: embed }
-          );
-          if (Array.isArray(resolved)) streams.push(...resolved);
+          const key = embed.match(EMBED_PATH_RE)[0].replace(/^https?:\/\/[^/]+/, '');
+          const group = groups.get(key);
+          if (group) group.embeds.push(embed);
+          else groups.set(key, { embeds: [embed], label });
         } else {
           streams.push(new StreamEntity({
             name: this.name,
@@ -214,6 +248,11 @@ class SportyHunterProvider extends BaseProvider {
           }));
         }
       }
+
+      const resolved = await Promise.all(
+        [...groups.values()].map((g) => this._resolveMirrors([...new Set(g.embeds)], matchCategory, g.label))
+      );
+      for (const r of resolved) streams.push(...r);
     } catch (err) {
       console.error(`[${this.name}] resolveStream failed for ${sourceId}:`, err.message);
     }
