@@ -6,24 +6,73 @@
  *
  * The payload names an upstream URL the server will fetch; unsigned it would be
  * an open SSRF primitive. The signing secret is DASH_SIGN_SECRET (16+ chars).
- * Without it a random per-process key is used: tokens then die on restart.
+ * Without it a random key is generated once and kept in the state directory so
+ * links survive restarts; if that directory is not writable the key lives only
+ * as long as the process.
  */
 
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const MAX_TOKEN_LENGTH = 8192;
 const TOKEN_TTL_SEC = Number(process.env.DASH_TOKEN_TTL) || 6 * 3600;
 const MAX_URL_LENGTH = 2048;
 const HEADER_ALLOWLIST = new Set(['user-agent', 'referer', 'origin', 'accept', 'accept-language']);
 const HEX32_RE = /^[0-9a-fA-F]{32}$/;
+const SECRET_FILE_NAME = 'dash-sign-secret';
+const SECRET_HEX_RE = /^[0-9a-f]{64}$/;
 
-let ephemeralSecret = null;
+let generatedSecret = null;
 
 /**
- * Resolves the HMAC secret: explicit argument, DASH_SIGN_SECRET, or a random
- * per-process key.
+ * Directory for state that must survive restarts: systemd's STATE_DIRECTORY,
+ * else $XDG_STATE_HOME/live-sport-plugin, else ~/.local/state/live-sport-plugin.
+ * @returns {string}
+ */
+function stateDirectory() {
+  const systemd = (process.env.STATE_DIRECTORY || '').split(':')[0];
+  if (systemd) return systemd;
+  const base = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
+  return path.join(base, 'live-sport-plugin');
+}
+
+/**
+ * Reads the persisted signing key, creating it on first use. Creation uses an
+ * exclusive open so concurrent processes settle on one key.
+ * @returns {Buffer}
+ * @throws {Error} when the state directory cannot be read or written
+ */
+function loadOrCreateSecret() {
+  const dir = stateDirectory();
+  const file = path.join(dir, SECRET_FILE_NAME);
+  const read = () => {
+    const hex = fs.readFileSync(file, 'utf8').trim();
+    if (!SECRET_HEX_RE.test(hex)) throw new Error(`${file} does not hold a 64-character hex key`);
+    return Buffer.from(hex, 'hex');
+  };
+  try {
+    return read();
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const secret = crypto.randomBytes(32);
+  try {
+    fs.writeFileSync(file, secret.toString('hex'), { mode: 0o600, flag: 'wx' });
+    return secret;
+  } catch (err) {
+    if (err.code === 'EEXIST') return read();
+    throw err;
+  }
+}
+
+/**
+ * Resolves the HMAC secret: explicit argument, DASH_SIGN_SECRET, or the
+ * generated key (persisted when possible).
  * @param {string|Buffer} [explicit]
  * @returns {Buffer}
  */
@@ -31,11 +80,15 @@ function getSecret(explicit) {
   if (explicit) return Buffer.isBuffer(explicit) ? explicit : Buffer.from(String(explicit), 'utf8');
   const fromEnv = process.env.DASH_SIGN_SECRET;
   if (fromEnv && fromEnv.length >= 16) return Buffer.from(fromEnv, 'utf8');
-  if (!ephemeralSecret) {
-    ephemeralSecret = crypto.randomBytes(32);
-    console.warn('[DashPayload] DASH_SIGN_SECRET is not set; signing with a per-process random key, so /api/dash links die on restart');
+  if (!generatedSecret) {
+    try {
+      generatedSecret = loadOrCreateSecret();
+    } catch (err) {
+      generatedSecret = crypto.randomBytes(32);
+      console.warn(`[DashPayload] DASH_SIGN_SECRET is not set and the key file cannot be used (${err.message}); signing with a per-process random key, so /api/dash links die on restart`);
+    }
   }
-  return ephemeralSecret;
+  return generatedSecret;
 }
 
 /**

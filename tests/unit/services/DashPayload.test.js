@@ -1,6 +1,11 @@
 const { describe, test, expect } = require('bun:test');
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { signPayload, verifyPayload, normalizePayload } = require('../../../src/services/DashPayload');
+
+const MODULE_PATH = require.resolve('../../../src/services/DashPayload');
 
 const signer = crypto.createHash('sha256').update('dash-payload-unit-tests').digest('hex');
 const otherSigner = crypto.createHash('sha256').update('some-other-signer').digest('hex');
@@ -96,5 +101,56 @@ describe('DashPayload signing', () => {
   test('normalises a dashed KID and rejects a malformed one', () => {
     expect(normalizePayload({ ...base(), kid: '18E6AF4A-0DAF-2A1F-DFBD-C5B541520C88' }).kid).toBe(KID_HEX);
     expect(normalizePayload({ ...base(), kid: 'nope' }).kid).toBe('');
+  });
+});
+
+describe('DashPayload generated key', () => {
+  /** Loads a fresh copy of the module so its cached key starts empty. */
+  const freshModule = () => {
+    delete require.cache[MODULE_PATH];
+    return require(MODULE_PATH);
+  };
+
+  /** Runs `fn` with DASH_SIGN_SECRET unset and STATE_DIRECTORY at `dir`. */
+  const withStateDir = (dir, fn) => {
+    const saved = { secret: process.env.DASH_SIGN_SECRET, state: process.env.STATE_DIRECTORY };
+    delete process.env.DASH_SIGN_SECRET;
+    process.env.STATE_DIRECTORY = dir;
+    try {
+      return fn();
+    } finally {
+      if (saved.secret === undefined) delete process.env.DASH_SIGN_SECRET; else process.env.DASH_SIGN_SECRET = saved.secret;
+      if (saved.state === undefined) delete process.env.STATE_DIRECTORY; else process.env.STATE_DIRECTORY = saved.state;
+      delete require.cache[MODULE_PATH];
+    }
+  };
+
+  test('a link signed before a restart still verifies after it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-state-'));
+    try {
+      withStateDir(dir, () => {
+        const signed = freshModule().signPayload(base(), { ttlSec: 60 });
+        expect(freshModule().verifyPayload(signed).ok).toBe(true);
+        expect(fs.readFileSync(path.join(dir, 'dash-sign-secret'), 'utf8')).toMatch(/^[0-9a-f]{64}$/);
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('an unusable state directory falls back to a per-process key', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-state-'));
+    const blocker = path.join(dir, 'file');
+    fs.writeFileSync(blocker, 'not a directory');
+    try {
+      withStateDir(blocker, () => {
+        const mod = freshModule();
+        const signed = mod.signPayload(base(), { ttlSec: 60 });
+        expect(mod.verifyPayload(signed).ok).toBe(true);
+        expect(freshModule().verifyPayload(signed)).toMatchObject({ ok: false, code: 'BAD_SIGNATURE' });
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

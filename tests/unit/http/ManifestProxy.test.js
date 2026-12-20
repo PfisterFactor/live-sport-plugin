@@ -422,6 +422,31 @@ describe('PNG-wrapped segments', () => {
     expect(decodePngSegment(pngSegment(Buffer.concat([header, gz]))).equals(ts)).toBe(true);
   });
 
+  it('extracts the raw TS that follows a tiny PNG header, after IDAT or after IEND', () => {
+    const { pngPrefixSegment } = require('../providers/fixtures/pngSegment');
+    const ts = tsBytes(40);
+    expect(decodePngSegment(pngPrefixSegment(ts)).equals(ts)).toBe(true);
+    expect(decodePngSegment(pngPrefixSegment(ts, { afterIend: true })).equals(ts)).toBe(true);
+  });
+
+  it('rejects a PNG whose pixel data inflates past its declared size', () => {
+    const { chunk } = require('../providers/fixtures/pngSegment');
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(16, 0);
+    ihdr.writeUInt32BE(1, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+    const bomb = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', zlib.deflateSync(Buffer.alloc(64 * 1024 * 1024))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    expect(() => decodePngSegment(bomb)).toThrow(/exceeds expected/);
+    ihdr.writeUInt32BE(20000, 0);
+    expect(() => decodePngSegment(Buffer.concat([bomb.subarray(0, 8), chunk('IHDR', ihdr), chunk('IEND', Buffer.alloc(0))]))).toThrow(/Invalid PNG dimensions/);
+  });
+
   it('routes segments of a flagged playlist through /api/segment and keeps others direct', async () => {
     const media = '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nhttps://img.example.com/a.png\n';
     safeFetchSpy.mockImplementation(async () => upstream(media));

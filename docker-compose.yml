@@ -10,4 +10,9 @@ services:
       - PORT=7000
       # If you are hosting this on a public VPS, uncomment the line below and set your domain or IP
       # - ADDON_URL=http://your-server-ip:7000
+    volumes:
+      - nuvio-state:/app/state
     restart: unless-stopped
+
+volumes:
+  nuvio-state:

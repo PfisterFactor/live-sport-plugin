@@ -7,9 +7,11 @@ RUN bun install --frozen-lockfile --ignore-scripts --production
 
 COPY --chown=bun:bun src ./src
 COPY --chown=bun:bun public ./public
+RUN mkdir -p /app/state && chown bun:bun /app/state
 
 ENV PORT=7000
 ENV NODE_ENV=production
+ENV STATE_DIRECTORY=/app/state
 EXPOSE 7000
 
 USER bun

@@ -1,10 +1,13 @@
 /**
  * PngSegmentDecoder.js — unpacks HLS segments that a CDN hides inside PNG images.
  *
- * The image's pixel bytes carry the media: an optional `kwLn` chunk gives the
- * payload length, and the payload is `KWP1` + u32 length + MPEG-TS, `TIKTIKPX`
- * + u32 length + gzip(MPEG-TS), or bare MPEG-TS (0x47 sync bytes). Filtering is
- * undone per the PNG spec. Non-PNG input is trimmed to its first TS sync run.
+ * Two layouts exist. In the pixel-packed one the image's pixel bytes carry the
+ * media: an optional `kwLn` chunk gives the payload length, and the payload is
+ * `KWP1` + u32 length + MPEG-TS, `TIKTIKPX` + u32 length + gzip(MPEG-TS), or
+ * bare MPEG-TS (0x47 sync bytes); filtering is undone per the PNG spec. In the
+ * prefix one a tiny valid PNG is followed by raw MPEG-TS, either after IEND or
+ * straight after IDAT where the next chunk header would be. Non-PNG input is
+ * trimmed to its first TS sync run.
  */
 
 const zlib = require('node:zlib');
@@ -12,6 +15,9 @@ const zlib = require('node:zlib');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const SAMPLES_PER_PIXEL = { 0: 1, 2: 3, 4: 2, 6: 4 };
 const TS_PACKET = 188;
+const MAX_DIMENSION = 16384;
+/** Caps the inflated scanlines so a small compressed segment cannot exhaust memory. */
+const MAX_RAW_BYTES = 32 * 1024 * 1024;
 
 /** True when the bytes start with the PNG signature. */
 function isPng(bytes) {
@@ -63,13 +69,19 @@ function trimToTsSync(buf) {
   return buf;
 }
 
+/** True when `buf` starts with three 0x47 sync bytes at 188-byte stride. */
+function startsWithTsRun(buf) {
+  return buf.length >= 3 * TS_PACKET && buf[0] === 0x47 && buf[TS_PACKET] === 0x47 && buf[2 * TS_PACKET] === 0x47;
+}
+
 /**
- * Decodes a pixel-packed PNG segment into MPEG-TS bytes. Non-PNG input that
- * does not already start with TS sync bytes is trimmed to the first run of
- * three sync bytes at 188-byte stride, which removes RIFF/WebP-style wrappers.
+ * Decodes a PNG-wrapped segment into MPEG-TS bytes. Non-PNG input that does
+ * not already start with TS sync bytes is trimmed to the first run of three
+ * sync bytes at 188-byte stride, which removes RIFF/WebP-style wrappers.
  *
  * @param {Buffer|Uint8Array} input
  * @returns {Buffer}
+ * @throws {Error} on a malformed or oversized PNG, or one that carries no MPEG-TS
  */
 function decodePngSegment(input) {
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
@@ -77,13 +89,18 @@ function decodePngSegment(input) {
 
   let pos = 8;
   let width = 0, height = 0, bitDepth = 0, colorType = 0, interlace = 0, payloadLen = -1;
+  let truncated = '';
   const idat = [];
   while (pos + 12 <= buf.length) {
     const len = buf.readUInt32BE(pos);
     const type = buf.toString('latin1', pos + 4, pos + 8);
     const start = pos + 8;
     const end = start + len;
-    if (end + 4 > buf.length) throw new Error(`Truncated PNG chunk: ${type}`);
+    if (end + 4 > buf.length) {
+      truncated = type;
+      break;
+    }
+    pos = end + 4;
     if (type === 'IHDR') {
       width = buf.readUInt32BE(start);
       height = buf.readUInt32BE(start + 4);
@@ -97,13 +114,34 @@ function decodePngSegment(input) {
     } else if (type === 'IEND') {
       break;
     }
-    pos = end + 4;
   }
+
+  const iendAtEnd = buf.length - pos >= 12 && buf.toString('latin1', buf.length - 8, buf.length - 4) === 'IEND';
+  const tailEnd = iendAtEnd ? buf.length - 12 : buf.length;
+  if (tailEnd - pos >= 3 * TS_PACKET) {
+    const tail = trimToTsSync(buf.subarray(pos, tailEnd));
+    if (startsWithTsRun(tail)) return tail;
+  }
+  if (truncated) throw new Error(`Truncated PNG chunk: ${truncated}`);
 
   const bpp = SAMPLES_PER_PIXEL[colorType];
   if (bitDepth !== 8 || interlace !== 0 || !bpp) throw new Error('Unsupported PNG layout');
+  if (width < 1 || width > MAX_DIMENSION || height < 1 || height > MAX_DIMENSION) {
+    throw new Error(`Invalid PNG dimensions: ${width}x${height}`);
+  }
+  const rawLen = height * (width * bpp + 1);
+  if (rawLen > MAX_RAW_BYTES) throw new Error(`PNG raw size ${rawLen} exceeds ${MAX_RAW_BYTES}`);
 
-  let pixels = unfilter(zlib.inflateSync(Buffer.concat(idat)), width, height, bpp);
+  let raw;
+  try {
+    raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: rawLen });
+  } catch (err) {
+    if (err.code === 'ERR_BUFFER_TOO_LARGE') throw new Error(`Inflated PNG exceeds expected ${rawLen} bytes`);
+    throw err;
+  }
+  if (raw.length !== rawLen) throw new Error(`Inflated PNG is ${raw.length} bytes, expected ${rawLen}`);
+
+  let pixels = unfilter(raw, width, height, bpp);
   if (colorType === 4 || colorType === 6) {
     const keep = colorType === 4 ? 1 : 3;
     const stripped = Buffer.alloc(width * height * keep);

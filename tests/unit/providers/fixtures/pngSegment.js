@@ -10,6 +10,7 @@ function tsBytes(packets) {
   return out;
 }
 
+/** One PNG chunk (length, type, data, zero CRC; the decoder does not check CRCs). */
 function chunk(type, data) {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);
@@ -59,4 +60,26 @@ function pngSegment(payload, { width = 16, filter = 0 } = {}) {
   ]);
 }
 
-module.exports = { pngSegment, tsBytes };
+/**
+ * The prefix cloak: a valid 1x1 RGBA PNG followed by raw MPEG-TS, placed after
+ * IEND (`afterIend`) or directly after IDAT with IEND at the very end.
+ *
+ * @param {Buffer} ts
+ * @param {{ afterIend?: boolean }} [opts]
+ */
+function pngPrefixSegment(ts, { afterIend = false } = {}) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const head = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(Buffer.alloc(5))),
+  ]);
+  const iend = chunk('IEND', Buffer.alloc(0));
+  return afterIend ? Buffer.concat([head, iend, ts]) : Buffer.concat([head, ts, iend]);
+}
+
+module.exports = { pngSegment, pngPrefixSegment, tsBytes, chunk };
