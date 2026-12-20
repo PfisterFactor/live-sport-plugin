@@ -10,7 +10,8 @@
     "test:sanity": "bun scripts/test-sanity-zero-cache.js",
     "test:e2e-client": "bun scripts/test-e2e-simulated-client.js",
     "test:247": "bun scripts/test-247-channels.js",
-    "check-sources": "bun scripts/check-sources.js"
+    "check-sources": "bun scripts/check-sources.js",
+    "check-playback": "bun scripts/check-playback.js"
   },
   "dependencies": {
     "impit": "0.14.4",

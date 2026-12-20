@@ -208,6 +208,9 @@ bun run test:247
 
 # Live upstream scraper health check across all providers
 bun run check-sources
+
+# Plays a segment of each provider's streams end to end (starts its own server)
+bun run check-playback
 ```
 
 ---

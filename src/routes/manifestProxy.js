@@ -268,7 +268,7 @@ function decodeSegmentToken(token) {
 }
 
 const SEGMENT_TIMEOUT_MS = 15000;
-const SEGMENT_MAX_BYTES = 16 * 1024 * 1024;
+const SEGMENT_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * Fetches one segment with the browser-fingerprinted client and returns the
