@@ -20,7 +20,7 @@ class StreamCornerProvider extends BaseProvider {
     this.name = 'StreamCorner';
     this.refererOrigin = 'https://streamcorner.cloud';
     this.embedIndiaProvider = opts.embedIndiaProvider;
-    this.listEndpoints = ['admin', 'nfl', 'alpha', 'beta', '001', 'extra003', 'skygo'];
+    this.listEndpoints = ['admin', 'nfl', 'alpha', 'beta', 'charlie', '001'];
     // Events are dropped this long after their end time, or after a fixed
     // window from kickoff when the catalog gives no end time.
     this.endedGraceMs = 2 * 60 * 60 * 1000;

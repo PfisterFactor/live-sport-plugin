@@ -2,7 +2,7 @@
  * Child-process launcher for the vendored StreamCorner provider-data worker.
  *
  * streamcorner.cloud fetches its catalog through an obfuscated ES-module worker
- * (streamcorner/rauMAbe8.js and its imported chunks). The worker signs each
+ * (streamcorner/B4kw5X0h.js and its imported chunks). The worker signs each
  * request, posts it to a Cloudflare Worker host, and decodes the reply. Its
  * chunks refuse to run unless they believe they are the site's own scripts
  * inside a dedicated worker, so this launcher recreates that environment:
@@ -26,8 +26,11 @@ const crypto = require('crypto');
 
 const ASSET_BASE = 'https://streamcorner.cloud/assets/';
 const CHUNK_DIR = path.join(__dirname, 'streamcorner');
-const WORKER_ENTRY = 'rauMAbe8';
-const NONCE_KEY = '_4f77eb55fb8d60743df7394a';
+const WORKER_ENTRY = 'B4kw5X0h';
+/** Per-build field prefix; it changes together with the vendored chunks. */
+const NONCE_KEY = '_4e95e8b247e2e3937aca0000';
+/** Per-build operation codes the worker expects in place of operation names. */
+const OPERATION_CODES = { 'provider-list': 2119544818, 'provider-detail': 167075767 };
 const TIMEOUT_MS = 12000;
 
 const nativeText = new WeakMap();
@@ -115,7 +118,8 @@ function request(message) {
       if (reply.error) reject(new Error(String(reply.error)));
       else resolve(reply.data);
     };
-    globalThis.dispatchEvent(new MessageEvent('message', { data: message }));
+    const data = { box: new Set([new Map([[`${NONCE_KEY}:closure`, message]])]) };
+    globalThis.dispatchEvent(new MessageEvent('message', { data }));
   });
 }
 
@@ -138,12 +142,11 @@ function request(message) {
   try {
     const data = await request({
       requestId: 1,
-      operation,
+      [`${NONCE_KEY}o`]: OPERATION_CODES[operation],
       requestUrls: urls,
       providerId,
       providerName: providerId,
       [NONCE_KEY]: nonce,
-      [`${NONCE_KEY}r`]: crypto.randomBytes(16).toString('hex'),
     });
     process.stdout.write('SCDATA:' + JSON.stringify(data) + ':SCEND');
     process.exit(0);

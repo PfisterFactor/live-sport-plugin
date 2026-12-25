@@ -207,7 +207,7 @@ describe('StreamCornerProvider', () => {
 
   it('lists the catalog endpoints the live site requests', () => {
     const p = makeProvider({});
-    expect(p.listEndpoints).toEqual(['admin', 'nfl', 'alpha', 'beta', '001', 'extra003', 'skygo']);
+    expect(p.listEndpoints).toEqual(['admin', 'nfl', 'alpha', 'beta', 'charlie', '001']);
   });
 
   it('maps events from every endpoint and namespaces ids by endpoint', async () => {

@@ -31,7 +31,7 @@ const sources = [
   { name: 'PPV', url: 'https://api.ppv.st/api/streams', json: true },
   { name: 'StreamCorner', url: 'https://streamcorner.cloud/' },
   { name: 'DaddyLive (Dlive)', url: 'https://thedaddy.li/index.php' },
-  { name: 'StreamEast', url: 'https://v2.streameast.ga/' },
+  { name: 'StreamEast', url: 'https://v2.streameast.ga/', headers: { Cookie: 'sso_checked=1' } },
   { name: 'Ak47Live', url: 'https://fawasp.pages.dev/playlist.txt' },
   { name: 'TimStreams', url: 'https://tim-streams.com/api/live-upcoming', json: true },
   { name: 'PitSport', url: 'https://pitsport.st/api/v1/home', json: true, headers: { Referer: 'https://pitsport.st/', Origin: 'https://pitsport.st' } },

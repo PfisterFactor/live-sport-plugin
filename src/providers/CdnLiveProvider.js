@@ -85,7 +85,7 @@ class CdnLiveProvider extends BaseProvider {
           if (allCategories && (!title || title === 'vs')) continue;
 
           const matchId = this._idOf(item, title);
-          const status = (item.status === 'live' || item.status === 'in') ? 'live' : 'upcoming';
+          const status = /^(?:live|in)$/i.test(item.status) ? 'live' : 'upcoming';
           const matchTime = (item.start ? parseTimezone(item.start, 'UTC') : null) ?? Date.now();
 
           // Far-out fixtures never get channels and resolve to nothing.

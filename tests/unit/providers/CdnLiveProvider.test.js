@@ -151,6 +151,15 @@ describe('CdnLiveProvider (streamsports99 variant)', () => {
     expect(ids).toEqual(['ss99_ok']);
   });
 
+  it('reads the upstream status in any letter case', async () => {
+    const payload = { 'cdn-live-tv': { Soccer: [
+      { gameID: 'on', name: 'A vs B', status: 'LIVE', start: hours(-1) },
+      { gameID: 'later', name: 'C vs D', status: 'NS', start: hours(1) },
+    ] } };
+    const matches = await makeProvider('streamsports99', { payload }).getMatches();
+    expect(matches.map((m) => m.status)).toEqual(['live', 'upcoming']);
+  });
+
   it('derives slug ids for entries without a gameID', async () => {
     const payload = { 'cdn-live-tv': { Soccer: [{ name: 'Lakers vs Celtics (Game 7)', status: 'live' }] } };
     const [m] = await makeProvider('streamsports99', { payload }).getMatches();
